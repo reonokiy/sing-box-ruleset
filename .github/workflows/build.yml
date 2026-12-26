@@ -28,14 +28,15 @@ jobs:
       - name: Install sing-box
         run: |
           set -euo pipefail
-          tag="$(curl -fsSL https://api.github.com/repos/SagerNet/sing-box/releases/latest | jq -r .tag_name)"
-          ver="${tag#v}"
-          echo "sing-box ${ver}"
-          curl -fsSL -o sing-box.tar.gz \
-            "https://github.com/SagerNet/sing-box/releases/download/${tag}/sing-box-${ver}-linux-amd64.tar.gz"
-          tar -xzf sing-box.tar.gz
-          sudo install -m755 "sing-box-${ver}-linux-amd64/sing-box" /usr/local/bin/sing-box
-          sing-box version
+          # Use the same compiler version as the deployed clients.
+          image="ghcr.io/sagernet/sing-box:v1.14.10@sha256:b9ae4fd0fc4fee5ee15d660ee6f7d9d1fa9865a18ce6012377e62e39482ce3fa"
+          docker pull "$image"
+          container_id="$(docker create "$image")"
+          trap 'docker rm -f "$container_id" >/dev/null' EXIT
+          mkdir -p "$RUNNER_TEMP/sing-box-bin"
+          docker cp "$container_id:/usr/local/bin/sing-box" "$RUNNER_TEMP/sing-box-bin/sing-box"
+          echo "$RUNNER_TEMP/sing-box-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/sing-box-bin/sing-box" version
 
       - name: Compile rule sets
         run: |
